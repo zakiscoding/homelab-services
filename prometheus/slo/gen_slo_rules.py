@@ -30,6 +30,7 @@ BURN_ALERTS = [  # (severity, long, short, factor)
 
 GATEWAY = 'service_name="vllm-gateway",span_kind="SPAN_KIND_SERVER"'
 CHAT = 'job="homelab-api",endpoint="/chat"'
+INGEST = 'job="gridstream-ingest"'
 
 SLOS = [
     {
@@ -53,6 +54,15 @@ SLOS = [
         "summary": "Cloudflare gateway answers without a 5xx (from the Worker's own spans)",
         "error": f'sum(rate(traces_span_metrics_calls_total{{{GATEWAY},http_response_status_code=~"5.."}}[{{w}}]))',
         "total": f"sum(rate(traces_span_metrics_calls_total{{{GATEWAY}}}[{{w}}]))",
+    },
+    {
+        # gridstream: device timestamp to durable commit (WAL fsync, before the PUBACK).
+        "slo": "telemetry-ingest-latency",
+        "target": 0.99,
+        "summary": "gridstream commits fleet telemetry within 5 s of the device timestamp",
+        "error": (f'sum(rate(gridstream_ingest_e2e_latency_seconds_count{{{INGEST}}}[{{w}}]))'
+                  f' - sum(rate(gridstream_ingest_e2e_latency_seconds_bucket{{{INGEST},le="5"}}[{{w}}]))'),
+        "total": f"sum(rate(gridstream_ingest_e2e_latency_seconds_count{{{INGEST}}}[{{w}}]))",
     },
     # gateway-chat-on-gpu and chat-on-gpu were removed on 2026-11-14: GPU serving is on demand,
     # so chat on the Workers AI / Ollama fallback is the normal state, not an error.

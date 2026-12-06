@@ -57,3 +57,31 @@ groups:
         labels: {severity: ticket}
         annotations:
           summary: "OpenTelemetry Collector is down; traces and gateway SLIs are missing"
+
+  # gridstream telemetry pipeline (sim -> Mosquitto -> ingest -> Parquet), all native on the iMac
+  # under launchd. Runbook: the gridstream repo's README, "Operations".
+  - name: gridstream
+    rules:
+      - alert: TelemetryIngestDown
+        expr: up{job="gridstream-ingest"} == 0 or absent(up{job="gridstream-ingest"})
+        for: 5m
+        labels: {severity: ticket}
+        annotations:
+          summary: "gridstream ingest is down; fleet telemetry is queuing in Mosquitto"
+          description: >-
+            Prometheus can't scrape ingest on the iMac. Mosquitto holds up to 1M messages for its
+            session (about 50 minutes of the sim), then drops. Check
+            `launchctl list | grep gridstream` and ~/gridstream/logs/com.gridstream.ingest.log.
+
+      # Up, but nothing committed: broker down, credentials broken, or the sim stopped.
+      - alert: TelemetryIngestStalled
+        expr: |
+          up{job="gridstream-ingest"} == 1
+          and sum by (job, instance) (rate(gridstream_ingest_committed_total{job="gridstream-ingest"}[10m])) == 0
+        for: 10m
+        labels: {severity: ticket}
+        annotations:
+          summary: "gridstream ingest is up but has committed no telemetry for 20 minutes"
+          description: >-
+            Check gridstream_ingest_mqtt_connected and the com.gridstream.mosquitto and
+            com.gridstream.sim agents on the iMac.

@@ -19,7 +19,7 @@
 - **Tracing, SLOs and alerting**: OpenTelemetry traces from the Cloudflare gateway and this API into vLLM (Collector + Tempo), five SLOs with multiwindow burn-rate alerts, and Alertmanager → ntfy. See [docs/OBSERVABILITY-SLO.md](docs/OBSERVABILITY-SLO.md).
 - **RAG**: the iMac worker chunks and embeds documents (fastembed, CPU) into Qdrant. `/rag/query` retrieves from Qdrant and answers with the LLM.
 - **LLM routing**: with `LLM_BACKEND=auto`, chat uses vLLM on the GPU PC's Ubuntu boot when it is up and falls back to Ollama on its Windows boot.
-- **Observability**: the homelab's central Prometheus and Grafana. Prometheus scrapes this stack and, over the tailnet, the GPU PC (its local Prometheus via `/federate`, plus vLLM on either boot) and [GopherGrid](https://github.com/zakiscoding/gophergrid)'s schedulers and workers. Four dashboards are [public and read-only](#public-dashboards).
+- **Observability**: the homelab's central Prometheus and Grafana. Prometheus scrapes this stack and, over the tailnet, the GPU PC (its local Prometheus via `/federate`, plus vLLM on either boot) and [GopherGrid](https://github.com/zakiscoding/gophergrid)'s schedulers and workers, plus the [gridstream](https://github.com/zakiscoding/gridstream) MQTT telemetry ingest running natively on the iMac. Four dashboards are [public and read-only](#public-dashboards).
 - **MLflow** (:5001): experiment tracking, backed by the Postgres `mlflow` database.
 
 ## Architecture
@@ -152,7 +152,7 @@ bash charts/test-k3d.sh   # throwaway k3d cluster: helm install, Argo CD sync, s
 | `worker/` | iMac worker: `poll_imac.py` (claim loop, lease renewal), `run_ingest.py`, `run_embed.py`, `run_train_prep.py`, `job_wake.py` |
 | `postgres/` | `init.sql` (first boot) and idempotent migrations `002`–`007` |
 | `prometheus/config/` | Scrape config: this stack, the GPU PC (federated DCGM and node metrics, vLLM) and GopherGrid |
-| `grafana/` | Datasource and dashboard provisioning; dashboards: Homelab ML Platform, Homelab Stack, GPU PC, GopherGrid |
+| `grafana/` | Datasource and dashboard provisioning; dashboards: Homelab ML Platform, Homelab Stack, GPU PC, GopherGrid, Fleet (gridstream) |
 | `cloudflare/` | Tunnel connector (`mos-imac`) for the [public dashboards](#public-dashboards); outbound only |
 | `caddy/` | Caddyfile variants (LAN default, public HTTPS template) |
 | `scripts/` | Bootstrap, start, migrate, backup, config sync, Caddy helpers |

@@ -195,3 +195,68 @@ groups:
         annotations:
           summary: "SLO gateway-availability (99.5%): Cloudflare gateway answers without a 5xx (from the Worker's own spans)"
           description: "Error ratio is burning the 0.5% budget at 1x or more over both 3d and 6h."
+  - name: slo-telemetry-ingest-latency
+    rules:
+      - record: slo:objective:ratio
+        expr: vector(0.99)
+        labels: {slo: telemetry-ingest-latency}
+      - record: slo:sli_error:ratio_rate5m
+        expr: |
+          (sum(rate(gridstream_ingest_e2e_latency_seconds_count{job="gridstream-ingest"}[5m])) - sum(rate(gridstream_ingest_e2e_latency_seconds_bucket{job="gridstream-ingest",le="5"}[5m])))
+            /
+          (sum(rate(gridstream_ingest_e2e_latency_seconds_count{job="gridstream-ingest"}[5m])))
+        labels: {slo: telemetry-ingest-latency}
+      - record: slo:sli_error:ratio_rate30m
+        expr: |
+          (sum(rate(gridstream_ingest_e2e_latency_seconds_count{job="gridstream-ingest"}[30m])) - sum(rate(gridstream_ingest_e2e_latency_seconds_bucket{job="gridstream-ingest",le="5"}[30m])))
+            /
+          (sum(rate(gridstream_ingest_e2e_latency_seconds_count{job="gridstream-ingest"}[30m])))
+        labels: {slo: telemetry-ingest-latency}
+      - record: slo:sli_error:ratio_rate1h
+        expr: |
+          (sum(rate(gridstream_ingest_e2e_latency_seconds_count{job="gridstream-ingest"}[1h])) - sum(rate(gridstream_ingest_e2e_latency_seconds_bucket{job="gridstream-ingest",le="5"}[1h])))
+            /
+          (sum(rate(gridstream_ingest_e2e_latency_seconds_count{job="gridstream-ingest"}[1h])))
+        labels: {slo: telemetry-ingest-latency}
+      - record: slo:sli_error:ratio_rate6h
+        expr: |
+          (sum(rate(gridstream_ingest_e2e_latency_seconds_count{job="gridstream-ingest"}[6h])) - sum(rate(gridstream_ingest_e2e_latency_seconds_bucket{job="gridstream-ingest",le="5"}[6h])))
+            /
+          (sum(rate(gridstream_ingest_e2e_latency_seconds_count{job="gridstream-ingest"}[6h])))
+        labels: {slo: telemetry-ingest-latency}
+      - record: slo:sli_error:ratio_rate3d
+        expr: |
+          (sum(rate(gridstream_ingest_e2e_latency_seconds_count{job="gridstream-ingest"}[3d])) - sum(rate(gridstream_ingest_e2e_latency_seconds_bucket{job="gridstream-ingest",le="5"}[3d])))
+            /
+          (sum(rate(gridstream_ingest_e2e_latency_seconds_count{job="gridstream-ingest"}[3d])))
+        labels: {slo: telemetry-ingest-latency}
+      - alert: SLOBurnRatePage
+        expr: |
+          slo:sli_error:ratio_rate1h{slo="telemetry-ingest-latency"} > 0.144
+          and
+          slo:sli_error:ratio_rate5m{slo="telemetry-ingest-latency"} > 0.144
+        for: 2m
+        labels: {slo: telemetry-ingest-latency, severity: page, burn: "14.4x over 1h/5m"}
+        annotations:
+          summary: "SLO telemetry-ingest-latency (99.0%): gridstream commits fleet telemetry within 5 s of the device timestamp"
+          description: "Error ratio is burning the 1.0% budget at 14.4x or more over both 1h and 5m."
+      - alert: SLOBurnRatePage
+        expr: |
+          slo:sli_error:ratio_rate6h{slo="telemetry-ingest-latency"} > 0.06
+          and
+          slo:sli_error:ratio_rate30m{slo="telemetry-ingest-latency"} > 0.06
+        for: 2m
+        labels: {slo: telemetry-ingest-latency, severity: page, burn: "6x over 6h/30m"}
+        annotations:
+          summary: "SLO telemetry-ingest-latency (99.0%): gridstream commits fleet telemetry within 5 s of the device timestamp"
+          description: "Error ratio is burning the 1.0% budget at 6x or more over both 6h and 30m."
+      - alert: SLOBurnRateTicket
+        expr: |
+          slo:sli_error:ratio_rate3d{slo="telemetry-ingest-latency"} > 0.01
+          and
+          slo:sli_error:ratio_rate6h{slo="telemetry-ingest-latency"} > 0.01
+        for: 15m
+        labels: {slo: telemetry-ingest-latency, severity: ticket, burn: "1x over 3d/6h"}
+        annotations:
+          summary: "SLO telemetry-ingest-latency (99.0%): gridstream commits fleet telemetry within 5 s of the device timestamp"
+          description: "Error ratio is burning the 1.0% budget at 1x or more over both 3d and 6h."
