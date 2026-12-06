@@ -60,4 +60,7 @@ jobs:
       - name: slo.yml matches its generator
         run: python3 prometheus/slo/gen_slo_rules.py --check
       - name: Grafana dashboards parse
-        run: for f in grafana/dashboards/*.json; do python3 -m json.tool "$f" > /dev/null || { echo "bad JSON: $f"; exit 1; }; done
+        run: |
+          for f in grafana/dashboards/*.json; do
+            python3 -m json.tool "$f" > /dev/null || { echo "bad JSON in $f"; exit 1; }
+          done
