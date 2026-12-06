@@ -87,6 +87,13 @@ scrape_configs:
       - targets: ["100.88.71.33:9102"]
         labels: { node: gpu-pc, worker: gpu-pc }
 
+  # gridstream (github.com/zakiscoding/gridstream): MQTT telemetry ingest for the simulated
+  # "virtual power plant" fleet, native on the iMac under launchd (com.gridstream.ingest).
+  - job_name: gridstream-ingest
+    static_configs:
+      - targets: ["100.91.113.98:9183"]
+        labels: { node: mos-imac }
+
   # --- Tracing and SLOs (observability/, docs/OBSERVABILITY-SLO.md) ---
 
   # Span metrics from the OpenTelemetry Collector: the gateway's request and latency SLIs.

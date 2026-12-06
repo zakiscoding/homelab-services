@@ -126,3 +126,86 @@ tests:
               description: >-
                 Under 90% of probes to the control URL succeeded over 5 minutes. Gateway health pages are
                 inhibited until this clears. Check Colima networking (docs/OBSERVABILITY-SLO.md).
+
+  # gridstream telemetry ingest (native on the iMac).
+  - name: gridstream ingest down raises a ticket after 5 minutes
+    interval: 1m
+    input_series:
+      - series: 'up{job="gridstream-ingest", instance="100.91.113.98:9183", node="mos-imac"}'
+        values: '1x5 0x10'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: TelemetryIngestDown
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: TelemetryIngestDown
+        exp_alerts:
+          - exp_labels: {severity: ticket, job: gridstream-ingest, instance: "100.91.113.98:9183", node: mos-imac}
+            exp_annotations:
+              summary: "gridstream ingest is down; fleet telemetry is queuing in Mosquitto"
+              description: >-
+                Prometheus can't scrape ingest on the iMac. Mosquitto holds up to 1M messages for its
+                session (about 50 minutes of the sim), then drops. Check
+                `launchctl list | grep gridstream` and ~/gridstream/logs/com.gridstream.ingest.log.
+
+  - name: gridstream ingest missing from Prometheus also counts as down
+    interval: 1m
+    input_series:
+      - series: 'up{job="other"}'
+        values: '1x10'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: TelemetryIngestDown
+        exp_alerts:
+          - exp_labels: {severity: ticket, job: gridstream-ingest}
+            exp_annotations:
+              summary: "gridstream ingest is down; fleet telemetry is queuing in Mosquitto"
+              description: >-
+                Prometheus can't scrape ingest on the iMac. Mosquitto holds up to 1M messages for its
+                session (about 50 minutes of the sim), then drops. Check
+                `launchctl list | grep gridstream` and ~/gridstream/logs/com.gridstream.ingest.log.
+
+  - name: gridstream ingest up but committing nothing raises a ticket
+    interval: 1m
+    input_series:
+      - series: 'up{job="gridstream-ingest", instance="i"}'
+        values: '1x40'
+      - series: 'gridstream_ingest_committed_total{job="gridstream-ingest", instance="i"}'
+        values: '0+300x10 3000x30'   # sim stops at 10m
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: TelemetryIngestStalled
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: TelemetryIngestStalled
+        exp_alerts:
+          - exp_labels: {severity: ticket, job: gridstream-ingest, instance: i}
+            exp_annotations:
+              summary: "gridstream ingest is up but has committed no telemetry for 20 minutes"
+              description: >-
+                Check gridstream_ingest_mqtt_connected and the com.gridstream.mosquitto and
+                com.gridstream.sim agents on the iMac.
+
+  # 30% of messages slower than 5 s: fast burn on the 99% ingest-latency SLO. 1% is within budget.
+  - name: Telemetry ingest latency burst pages
+    interval: 1m
+    input_series:
+      - series: 'gridstream_ingest_e2e_latency_seconds_count{job="gridstream-ingest"}'
+        values: '0+100x130'
+      - series: 'gridstream_ingest_e2e_latency_seconds_bucket{job="gridstream-ingest", le="5"}'
+        values: '0+99x60 5940+70x70'
+    alert_rule_test:
+      - eval_time: 55m
+        alertname: SLOBurnRatePage
+        exp_alerts: []
+      - eval_time: 125m
+        alertname: SLOBurnRatePage
+        exp_alerts:
+          - exp_labels: {slo: telemetry-ingest-latency, severity: page, burn: "14.4x over 1h/5m"}
+            exp_annotations:
+              summary: "SLO telemetry-ingest-latency (99.0%): gridstream commits fleet telemetry within 5 s of the device timestamp"
+              description: "Error ratio is burning the 1.0% budget at 14.4x or more over both 1h and 5m."
+          - exp_labels: {slo: telemetry-ingest-latency, severity: page, burn: "6x over 6h/30m"}
+            exp_annotations:
+              summary: "SLO telemetry-ingest-latency (99.0%): gridstream commits fleet telemetry within 5 s of the device timestamp"
+              description: "Error ratio is burning the 1.0% budget at 6x or more over both 6h and 30m."

@@ -53,3 +53,11 @@ jobs:
         run: >
           docker run --rm -v "$PWD/prometheus/config:/cfg:ro" --entrypoint promtool
           prom/prometheus:v3.7.3 check config /cfg/prometheus.yml
+      - name: promtool test rules (alerts and SLO burn rates)
+        run: >
+          docker run --rm -v "$PWD/prometheus:/p:ro" -w /p/tests --entrypoint promtool
+          prom/prometheus:v3.7.3 test rules alerts.test.yml
+      - name: slo.yml matches its generator
+        run: python3 prometheus/slo/gen_slo_rules.py --check
+      - name: Grafana dashboards parse
+        run: for f in grafana/dashboards/*.json; do python3 -m json.tool "$f" > /dev/null || { echo "bad JSON: $f"; exit 1; }; done
